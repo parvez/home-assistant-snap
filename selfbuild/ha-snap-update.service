@@ -1,0 +1,8 @@
+[Unit]
+Description=Install the newest self-built Home Assistant snap
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ha-snap-update

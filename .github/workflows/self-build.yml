@@ -1,0 +1,165 @@
+name: 🔧 Self-build snap (rolling)
+
+# One stream, no monthly channels. Twice a day this checks for a new stable
+# Home Assistant release; if there is one, it builds the snap for arm64 and
+# amd64, checks that `import orjson` inside the snap loads the patched
+# meteorjson fork, and publishes the files as this repo's "latest" release.
+# The Pi's updater (selfbuild/ha-snap-update) installs whatever is latest.
+
+on:
+  schedule:
+    - cron: '23 5,17 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Home Assistant version to build (default: newest stable)'
+        required: false
+        type: string
+      force:
+        description: 'Rebuild even if a release for this version exists'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: self-build
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - name: Find the version to build
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          VERSION="$INPUT_VERSION"
+          if [ -z "$VERSION" ]; then
+            VERSION=$(git ls-remote --tags --refs https://github.com/home-assistant/core.git \
+              | awk '{print $2}' | sed 's|refs/tags/||' \
+              | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Not a stable version: '$VERSION'" >&2
+            exit 1
+          fi
+          echo "Home Assistant version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ "$FORCE" != "true" ] && gh release view "${VERSION}-selfbuild" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release ${VERSION}-selfbuild already exists; nothing to do."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build (${{ matrix.arch }})
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 330
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set the snap version
+        run: |
+          sed -i "s/^version: .*/version: '${VERSION}'/" snap/snapcraft.yaml
+          grep '^version:' snap/snapcraft.yaml
+
+      - name: Set up LXD and Snapcraft
+        run: |
+          sudo groupadd --force --system lxd
+          sudo usermod --append --groups lxd "$USER"
+          sudo snap install lxd
+          sudo lxd init --auto
+          # docker (preinstalled on the runner) can break LXD networking
+          sudo iptables -P FORWARD ACCEPT
+          sudo snap install snapcraft --classic
+
+      - name: Build snap
+        id: build
+        env:
+          SNAPCRAFT_BUILD_ENVIRONMENT: lxd
+        run: |
+          sg lxd -c 'snapcraft pack --verbose'
+          snaps=(./*.snap)
+          echo "snap=${snaps[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Check the orjson redirect is bundled
+        run: |
+          sudo apt-get install -y squashfs-tools >/dev/null
+          unsquashfs -l "${{ steps.build.outputs.snap }}" > files.txt
+          grep -m1 -E "site-packages/homeassistant-${VERSION//./\\.}\.dist-info/" files.txt
+          grep -m1 -E 'site-packages/meteorjson-[0-9.]+\.dist-info/' files.txt
+          grep -m1 -E 'site-packages/meteorjson_orjson_startup\.pth$' files.txt
+
+      - name: Install and check what `import orjson` loads
+        run: |
+          sudo snap install --dangerous "${{ steps.build.outputs.snap }}"
+          sudo snap stop home-assistant-snap
+          sudo snap run --shell home-assistant-snap -c '
+            set -e
+            "$SNAP/bin/hass" --version
+            "$SNAP/bin/python3" -c "import orjson, meteorjson; assert orjson is meteorjson, orjson.__file__; print(\"import orjson ->\", orjson.__file__)"
+          '
+
+      - name: Upload snap
+        uses: actions/upload-artifact@v7
+        with:
+          name: snap-${{ matrix.arch }}
+          path: ${{ steps.build.outputs.snap }}
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    needs: [check, build]
+    # Only publish when every architecture built and passed its checks;
+    # otherwise the next scheduled run tries again.
+    if: needs.check.outputs.build == 'true' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          for f in *.snap; do sha256sum "$f" > "$f.sha256"; done
+          echo "$VERSION" > VERSION
+          ls -la
+          TAG="${VERSION}-selfbuild"
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --latest \
+              --title "Home Assistant ${VERSION} (self-built snap)" \
+              --notes "Built from \`${GITHUB_SHA}\` with Home Assistant ${VERSION}. The Pi's \`ha-snap-update\` timer installs the latest release."
+          fi
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" ./*.snap ./*.sha256 VERSION --clobber
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --latest

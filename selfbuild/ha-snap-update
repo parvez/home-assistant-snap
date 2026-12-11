@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Install the newest self-built home-assistant-snap from this repo's
+# "latest" GitHub release. Only ever upgrades. Run as root.
+#
+#   ha-snap-update            install the latest release if it is newer
+#   ha-snap-update --check    only report whether an update is available
+#
+# Roll back the last install with: snap revert home-assistant-snap
+
+set -euo pipefail
+
+REPO="${HA_SNAP_REPO:-parvez/home-assistant-snap}"
+SNAP_NAME=home-assistant-snap
+BASE="https://github.com/${REPO}/releases/latest/download"
+
+case "$(uname -m)" in
+  aarch64 | arm64) ARCH=arm64 ;;
+  x86_64 | amd64) ARCH=amd64 ;;
+  *)
+    echo "Unsupported architecture: $(uname -m)" >&2
+    exit 1
+    ;;
+esac
+
+latest=$(curl -fsSL --retry 3 "${BASE}/VERSION" | tr -d '[:space:]')
+if ! [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Unexpected version in ${BASE}/VERSION: '${latest}'" >&2
+  exit 1
+fi
+
+installed=$(snap list "$SNAP_NAME" 2>/dev/null | awk 'NR == 2 { print $2 }' || true)
+
+if [ -n "$installed" ] &&
+  [ "$(printf '%s\n%s\n' "$installed" "$latest" | sort -V | tail -n 1)" = "$installed" ]; then
+  echo "Up to date: ${SNAP_NAME} ${installed} (latest release: ${latest})"
+  exit 0
+fi
+
+echo "Update available: ${installed:-not installed} -> ${latest}"
+if [ "${1:-}" = "--check" ]; then
+  exit 0
+fi
+
+file="${SNAP_NAME}_${latest}_${ARCH}.snap"
+# /var/tmp rather than /tmp: the snap is ~1 GB and /tmp may be in RAM.
+tmp=$(mktemp -d -p /var/tmp ha-snap-update.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+
+curl -fL --retry 3 -o "${tmp}/${file}" "${BASE}/${file}"
+curl -fsSL --retry 3 -o "${tmp}/${file}.sha256" "${BASE}/${file}.sha256"
+(cd "$tmp" && sha256sum -c "${file}.sha256")
+
+snap install --dangerous "${tmp}/${file}"
+echo "Installed ${SNAP_NAME} ${latest}. Roll back with: snap revert ${SNAP_NAME}"
