@@ -203,9 +203,12 @@ jobs:
           if [ "$newest" = "$VERSION" ]; then latest=true; fi
           echo "Newest released version: $newest; mark ${TAG} as latest: $latest"
 
+          # Tag this workflow's own commit, not the recipe commit: an older
+          # recipe commit carries older .github/workflows files, and GitHub
+          # refuses (HTTP 403) to let GITHUB_TOKEN create a tag on it.
           if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
-              --target "$REF" \
+              --target "$GITHUB_SHA" \
               --latest="$latest" \
               --title "Home Assistant ${VERSION} (self-built snap)" \
               --notes "Built from recipe \`${REF}\` with Home Assistant ${VERSION}."
