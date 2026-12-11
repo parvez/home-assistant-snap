@@ -67,7 +67,6 @@ description: |
 # source-code: "https://github.com/home-assistant-snap/home-assistant-snap"
 # website: "https://github.com/home-assistant-snap/home-assistant-snap"
 # issues: "https://github.com/home-assistant-snap/home-assistant-snap/issues"
-# donation: "https://www.paypal.com/donate/?hosted_button_id=69NA8SXXFBDBN"
 license: Apache-2.0
 
 base: core26
@@ -158,6 +157,9 @@ apps:
 parts:
   snapcraft-preload:
     source: https://github.com/sergiusens/snapcraft-preload.git
+    # Pinned: this library is preloaded into Home Assistant's process, so build
+    # only the reviewed commit (upstream HEAD as of 2026-12-11, last changed 2023-09-08).
+    source-commit: 497f6770e7ced7670ba5e2318811db021bd8b6f7
     plugin: cmake
     cmake-parameters:
       - -DCMAKE_INSTALL_PREFIX=/
