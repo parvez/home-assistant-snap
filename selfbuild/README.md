@@ -51,11 +51,11 @@ Keep the timer off until you reach the last step.
 
 ```bash
 sudo curl -fsSL -o /usr/local/sbin/ha-snap-update \
-  https://raw.githubusercontent.com/parvez/home-assistant-snap/master/selfbuild/ha-snap-update
+  https://raw.githubusercontent.com/parvez/home-assistant-snap/main/selfbuild/ha-snap-update
 sudo chmod 755 /usr/local/sbin/ha-snap-update
 for u in ha-snap-update.service ha-snap-update.timer; do
   sudo curl -fsSL -o /etc/systemd/system/$u \
-    https://raw.githubusercontent.com/parvez/home-assistant-snap/master/selfbuild/$u
+    https://raw.githubusercontent.com/parvez/home-assistant-snap/main/selfbuild/$u
 done
 sudo systemctl daemon-reload
 ```
