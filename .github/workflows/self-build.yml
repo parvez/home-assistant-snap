@@ -49,6 +49,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       build: ${{ steps.v.outputs.build }}
       ref: ${{ steps.v.outputs.ref }}
+      store: ${{ steps.v.outputs.store }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -61,7 +62,15 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
           RECIPE_REF: ${{ inputs.recipe_ref }}
           FORCE: ${{ inputs.force }}
+          HAS_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
         run: |
+          # Only rolling builds (not older stepping recipes) go to the Snap Store,
+          # and only once the SNAPCRAFT_STORE_CREDENTIALS secret exists.
+          if [ -z "$RECIPE_REF" ] && [ "$HAS_STORE_CREDENTIALS" = true ]; then
+            echo "store=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "store=false" >> "$GITHUB_OUTPUT"
+          fi
           VERSION="$INPUT_VERSION"
           if [ -z "$VERSION" ] && [ -n "$RECIPE_REF" ]; then
             VERSION=$(grep '^version:' snap/snapcraft.yaml | awk '{print $2}' | tr -d "'\"")
@@ -217,3 +226,47 @@ jobs:
           if [ "$latest" = true ]; then
             gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --latest
           fi
+
+  store:
+    name: Snap Store (${{ matrix.arch }})
+    # Same snap the release job published, renamed to the name registered in
+    # the Snap Store and released to latest/stable. Kept separate from the
+    # release job so a store problem never blocks the GitHub release.
+    needs: [check, build]
+    if: needs.check.outputs.build == 'true' && needs.check.outputs.store == 'true' && needs.build.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, amd64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      STORE_NAME: home-assistant-core-snap
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: snap-${{ matrix.arch }}
+          path: dist
+
+      - name: Repack under the store name
+        id: repack
+        run: |
+          src=(dist/*.snap)
+          sudo unsquashfs -q -d root "${src[0]}"
+          sudo sed -i \
+            -e "s/^name: .*/name: ${STORE_NAME}/" \
+            -e "s/^  home-assistant-snap:\$/  ${STORE_NAME}:/" \
+            root/meta/snap.yaml
+          sudo grep -qx "name: ${STORE_NAME}" root/meta/snap.yaml
+          sudo grep -qx "  ${STORE_NAME}:" root/meta/snap.yaml
+          sudo snap pack root .
+          out=(./"${STORE_NAME}"_*.snap)
+          ls -la "${out[0]}"
+          echo "snap=${out[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload and release to latest/stable
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: |
+          sudo snap install snapcraft --classic
+          snapcraft upload --release=stable "${{ steps.repack.outputs.snap }}"
