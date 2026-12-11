@@ -94,7 +94,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(inputs.arm64_only && '[{"arch":"arm64","runner":"ubuntu-24.04-arm"}]' || '[{"arch":"arm64","runner":"ubuntu-24.04-arm"},{"arch":"amd64","runner":"ubuntu-24.04"}]') }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 330
+    timeout-minutes: 180
     env:
       VERSION: ${{ needs.check.outputs.version }}
 
@@ -144,17 +144,22 @@ jobs:
           fi
 
       - name: Install and run a check inside the snap
+        timeout-minutes: 15
         env:
           ORJSON_FIX: ${{ steps.contents.outputs.orjson_fix }}
         run: |
           sudo snap install --dangerous "${{ steps.build.outputs.snap }}"
           sudo snap stop home-assistant-snap
-          sudo snap run --shell home-assistant-snap -c '"$SNAP/bin/hass" --version'
+          # Feed the check to the snap's shell on stdin. Arguments such as
+          # `-c '...'` get re-split by the snap's command chain (plug-bin runs
+          # `eval $@`), which turned `hass --version` into a bare `hass` that
+          # started a server and never exited.
+          # \$SNAP is escaped so it expands inside the snap, not here.
+          check="set -e; \"\$SNAP/bin/hass\" --version"
           if [ "$ORJSON_FIX" = true ]; then
-            sudo snap run --shell home-assistant-snap -c '
-              "$SNAP/bin/python3" -c "import orjson, meteorjson; assert orjson is meteorjson, orjson.__file__; print(\"import orjson ->\", orjson.__file__)"
-            '
+            check="$check; \"\$SNAP/bin/python3\" -c \"import orjson, meteorjson; assert orjson is meteorjson, orjson.__file__; print('import orjson ->', orjson.__file__)\""
           fi
+          echo "$check" | sudo snap run --shell home-assistant-snap
 
       - name: Upload snap
         uses: actions/upload-artifact@v7
