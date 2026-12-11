@@ -61,5 +61,5 @@ Checklist:
 
 ## Follow-ups (not blockers)
 
-- **Upstream `is_snap_env` to HA core.** The patch author (`ThyMYthOS` / Manuel Stahl) is already a reviewer on the auto-update workflow. Landing it upstream removes the patch entirely and kills the biggest per-release fragility.
+- **Upstream `is_snap_env` to HA core.** Landing the snap-detection patch upstream removes it entirely and kills the biggest per-release fragility.
 - **Re-enable the `updater` component** (the part is commented out in `snapcraft.yaml` while `README.md` advertises `binary_sensor.updater`). Before shipping it, address the latent bugs noted in the audit (`Tracks.get_latest()` risk/name conflation, `get_risk()` str|int return, the `snap_rev[0] == 'x'` heuristic).

@@ -65,7 +65,7 @@ def prepare_integration(url):
         "domain": DOMAIN,
         "name": "Snap CI test",
         "version": "1.0.0",
-        "documentation": "https://github.com/giaever-online-iot/home-assistant-snap",
+        "documentation": "https://github.com/parvez/home-assistant-snap",
         "codeowners": [],
         "config_flow": True,
         "iot_class": "local_push",
