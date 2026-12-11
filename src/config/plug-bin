@@ -24,4 +24,9 @@ if [ "${#PATHS[@]}" -ne 0 ]; then
     done
 fi
 
-eval $@
+# Hand the process over to the app (exec), so it becomes the service's main
+# process and receives systemd's stop signal itself. `eval $@` kept this
+# shell in between: on stop the shell exited at once and Home Assistant was
+# killed before it could close its database. "$@" also keeps arguments with
+# spaces intact.
+exec "$@"
