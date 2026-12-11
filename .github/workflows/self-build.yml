@@ -5,6 +5,11 @@ name: 🔧 Self-build snap (rolling)
 # amd64, checks that `import orjson` inside the snap loads the patched
 # meteorjson fork, and publishes the files as this repo's "latest" release.
 # The Pi's updater (selfbuild/ha-snap-update) installs whatever is latest.
+#
+# For stepping through older versions one at a time, run it by hand with
+# `recipe_ref` set to the commit of this repo that built that version: the
+# snap is built from that commit's own recipe and published as a release
+# that is only marked "latest" if it is the newest version released here.
 
 on:
   schedule:
@@ -12,9 +17,18 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Home Assistant version to build (default: newest stable)'
+        description: 'Home Assistant version (default: newest stable, or the recipe_ref version)'
         required: false
         type: string
+      recipe_ref:
+        description: 'Build from the recipe at this full commit SHA or tag (default: this branch)'
+        required: false
+        type: string
+      arm64_only:
+        description: 'Build arm64 only'
+        required: false
+        type: boolean
+        default: false
       force:
         description: 'Rebuild even if a release for this version exists'
         required: false
@@ -25,7 +39,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: self-build
+  group: self-build-${{ inputs.recipe_ref || inputs.version || 'rolling' }}
   cancel-in-progress: false
 
 jobs:
@@ -34,15 +48,24 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       build: ${{ steps.v.outputs.build }}
+      ref: ${{ steps.v.outputs.ref }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.recipe_ref || github.sha }}
+
       - name: Find the version to build
         id: v
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_VERSION: ${{ inputs.version }}
+          RECIPE_REF: ${{ inputs.recipe_ref }}
           FORCE: ${{ inputs.force }}
         run: |
           VERSION="$INPUT_VERSION"
+          if [ -z "$VERSION" ] && [ -n "$RECIPE_REF" ]; then
+            VERSION=$(grep '^version:' snap/snapcraft.yaml | awk '{print $2}' | tr -d "'\"")
+          fi
           if [ -z "$VERSION" ]; then
             VERSION=$(git ls-remote --tags --refs https://github.com/home-assistant/core.git \
               | awk '{print $2}' | sed 's|refs/tags/||' \
@@ -52,8 +75,9 @@ jobs:
             echo "Not a stable version: '$VERSION'" >&2
             exit 1
           fi
-          echo "Home Assistant version: $VERSION"
+          echo "Home Assistant version: $VERSION (recipe: $(git rev-parse HEAD))"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           if [ "$FORCE" != "true" ] && gh release view "${VERSION}-selfbuild" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release ${VERSION}-selfbuild already exists; nothing to do."
             echo "build=false" >> "$GITHUB_OUTPUT"
@@ -68,11 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-          - arch: amd64
-            runner: ubuntu-24.04
+        include: ${{ fromJSON(inputs.arm64_only && '[{"arch":"arm64","runner":"ubuntu-24.04-arm"}]' || '[{"arch":"arm64","runner":"ubuntu-24.04-arm"},{"arch":"amd64","runner":"ubuntu-24.04"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 330
     env:
@@ -80,11 +100,13 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.ref }}
 
       - name: Set the snap version
         run: |
           sed -i "s/^version: .*/version: '${VERSION}'/" snap/snapcraft.yaml
-          grep '^version:' snap/snapcraft.yaml
+          grep -E '^(version|base):' snap/snapcraft.yaml
 
       - name: Set up LXD and Snapcraft
         run: |
@@ -105,23 +127,34 @@ jobs:
           snaps=(./*.snap)
           echo "snap=${snaps[0]}" >> "$GITHUB_OUTPUT"
 
-      - name: Check the orjson redirect is bundled
+      - name: Check the snap's contents
+        id: contents
         run: |
           sudo apt-get install -y squashfs-tools >/dev/null
           unsquashfs -l "${{ steps.build.outputs.snap }}" > files.txt
           grep -m1 -E "site-packages/homeassistant-${VERSION//./\\.}\.dist-info/" files.txt
-          grep -m1 -E 'site-packages/meteorjson-[0-9.]+\.dist-info/' files.txt
-          grep -m1 -E 'site-packages/meteorjson_orjson_startup\.pth$' files.txt
+          # 2026.12.2 is the first release that swaps orjson for meteorjson.
+          if [ "$(printf '%s\n%s\n' 2026.12.2 "$VERSION" | sort -V | head -n 1)" = 2026.12.2 ]; then
+            echo "orjson_fix=true" >> "$GITHUB_OUTPUT"
+            grep -m1 -E 'site-packages/meteorjson-[0-9.]+\.dist-info/' files.txt
+            grep -m1 -E 'site-packages/meteorjson_orjson_startup\.pth$' files.txt
+          else
+            echo "orjson_fix=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Home Assistant ${VERSION} predates the orjson fix (2026.12.2); this build is for stepping through versions only."
+          fi
 
-      - name: Install and check what `import orjson` loads
+      - name: Install and run a check inside the snap
+        env:
+          ORJSON_FIX: ${{ steps.contents.outputs.orjson_fix }}
         run: |
           sudo snap install --dangerous "${{ steps.build.outputs.snap }}"
           sudo snap stop home-assistant-snap
-          sudo snap run --shell home-assistant-snap -c '
-            set -e
-            "$SNAP/bin/hass" --version
-            "$SNAP/bin/python3" -c "import orjson, meteorjson; assert orjson is meteorjson, orjson.__file__; print(\"import orjson ->\", orjson.__file__)"
-          '
+          sudo snap run --shell home-assistant-snap -c '"$SNAP/bin/hass" --version'
+          if [ "$ORJSON_FIX" = true ]; then
+            sudo snap run --shell home-assistant-snap -c '
+              "$SNAP/bin/python3" -c "import orjson, meteorjson; assert orjson is meteorjson, orjson.__file__; print(\"import orjson ->\", orjson.__file__)"
+            '
+          fi
 
       - name: Upload snap
         uses: actions/upload-artifact@v7
@@ -139,13 +172,14 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      REF: ${{ needs.check.outputs.ref }}
     steps:
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
 
-      - name: Publish as the latest release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -154,12 +188,24 @@ jobs:
           echo "$VERSION" > VERSION
           ls -la
           TAG="${VERSION}-selfbuild"
+
+          # Mark as "latest" only if no newer version has been released here,
+          # so building an older version never moves the Pi backwards.
+          newest=$( { echo "$VERSION"
+                      gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName' \
+                        | sed -n 's/-selfbuild$//p'; } | sort -V | tail -n 1)
+          latest=false
+          if [ "$newest" = "$VERSION" ]; then latest=true; fi
+          echo "Newest released version: $newest; mark ${TAG} as latest: $latest"
+
           if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --latest \
+              --target "$REF" \
+              --latest="$latest" \
               --title "Home Assistant ${VERSION} (self-built snap)" \
-              --notes "Built from \`${GITHUB_SHA}\` with Home Assistant ${VERSION}. The Pi's \`ha-snap-update\` timer installs the latest release."
+              --notes "Built from recipe \`${REF}\` with Home Assistant ${VERSION}."
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" ./*.snap ./*.sha256 VERSION --clobber
-          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --latest
+          if [ "$latest" = true ]; then
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --latest
+          fi
