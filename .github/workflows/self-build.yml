@@ -168,6 +168,11 @@ jobs:
           if [ "$ORJSON_FIX" = true ]; then
             check="$check; \"\$SNAP/bin/python3\" -c \"import orjson, meteorjson; assert orjson is meteorjson, orjson.__file__; print('import orjson ->', orjson.__file__)\""
           fi
+          # Recipes that ship the find_library fallback: libpcap must be found
+          # and load (DHCP discovery), exactly as scapy looks it up.
+          if [ -f src/python/_snap_find_library.py ]; then
+            check="$check; \"\$SNAP/bin/python3\" -c \"import ctypes, ctypes.util; p = ctypes.util.find_library('pcap'); assert p, 'libpcap not found'; ctypes.CDLL(p); import scapy.libs.winpcapy; print('libpcap ->', p)\""
+          fi
           echo "$check" | sudo snap run --shell home-assistant-snap
 
       - name: Upload snap

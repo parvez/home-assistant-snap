@@ -247,6 +247,12 @@ parts:
       # so a context mismatch after an HA bump aborts the build loudly.
       # ---------------------------------------------------------------------
       (cd "${CRAFT_PART_INSTALL}/lib/python3.14/site-packages" && ls ${CRAFT_PROJECT_DIR}/src/patches/*.patch | xargs -n1 patch -p1 -i)
+
+      # Let ctypes.util.find_library() find libraries inside the snap (e.g.
+      # libpcap for DHCP discovery); see src/python/_snap_find_library.py.
+      install -m 644 "${CRAFT_PROJECT_DIR}/src/python/_snap_find_library.py" \
+        "${CRAFT_PART_INSTALL}/lib/python3.14/site-packages/_snap_find_library.py"
+      echo "import _snap_find_library" > "${CRAFT_PART_INSTALL}/lib/python3.14/site-packages/_snap_find_library.pth"
     
     stage-packages:
       # - freeglut3 => alternative?
