@@ -6,7 +6,7 @@ This page will only include specific information about the snap-version of Home 
 
 Our tagging is reflecting the Home Assistant version numbers, but we might not release a tag for each version of Home Assistant.
 
-[![Get it from the Snap Store](https://snapcraft.io/static/images/badges/en/snap-store-black.svg)](https://snapcraft.io/home-assistant-snap)
+[![Get it from the Snap Store](https://snapcraft.io/static/images/badges/en/snap-store-black.svg)](https://snapcraft.io/home-assistant-core-snap)
 
 ## About this project
 
@@ -72,12 +72,12 @@ pull request; it does not run the custom integration installation check itself.
 Make sure you have Snapd installed on your system. See [Installing snapd](https://snapcraft.io/docs/installing-snapd) for a list of distributions with and without snap pre-installed, including installation instructions for those that have not.
 
 ```bash
-$ snap install home-assistant-snap
+$ sudo snap install home-assistant-core-snap
 ```
 
 ### Build this snap from source
 
-We recommend that your download a pre-built version of this snap from [The Snap Store](https://snapcraft.io/home-assistant-snap), or at least make sure that you checkout the latest tag, as the master tag might contain faulty code during development.
+We recommend that your download a pre-built version of this snap from [The Snap Store](https://snapcraft.io/home-assistant-core-snap), or at least make sure that you checkout the latest tag, as the master tag might contain faulty code during development.
 
 1. **Clone this repo and checkout the latest tag**
 
