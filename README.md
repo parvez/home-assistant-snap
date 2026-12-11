@@ -7,7 +7,6 @@ This page will only include specific information about the snap-version of Home 
 Our tagging is reflecting the Home Assistant version numbers, but we might not release a tag for each version of Home Assistant.
 
 [![Get it from the Snap Store](https://snapcraft.io/static/images/badges/en/snap-store-black.svg)](https://snapcraft.io/home-assistant-snap)
-[![Donate with PayPal](https://giaever.online/paypal-donate-button.png)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=69NA8SXXFBDBN&source=https://git.giaever.org/joachimmg/home-assistant-snap)
 
 ## About this project
 

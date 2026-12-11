@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-logger "Disconnect 'custom_components' (HACS) from ${SNAP_NAME}"
-CC="${SNAP_DATA}/custom_components"
-logger "Removing ${CC}"
-rm -rf "${CC}"
+# Disconnecting the 'components' slot must not delete custom integrations:
+# custom_components also holds integrations installed by hand or through
+# HACS / the Marketplace, so leave the directory in place.
+logger "Disconnect 'custom_components' (HACS) from ${SNAP_NAME}; keeping ${SNAP_DATA}/custom_components"
 snapctl restart "${SNAP_NAME}"
