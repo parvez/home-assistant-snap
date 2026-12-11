@@ -175,8 +175,6 @@ jobs:
           labels: |
             auto-update
             version-update
-          assignees: jmgiaever
-          reviewers: ThyMYthOS
           draft: false
 
       - name: Report PR creation

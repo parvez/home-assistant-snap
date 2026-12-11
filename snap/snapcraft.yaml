@@ -24,9 +24,9 @@ description: |
   - *removable-media:* only if Home Assistant should read or write /media, /run/media or /mnt.
 
   Home Assistant documentation: https://www.home-assistant.io/docs/ and community help: https://community.home-assistant.io
-# source-code: "https://github.com/home-assistant-snap/home-assistant-snap"
-# website: "https://github.com/home-assistant-snap/home-assistant-snap"
-# issues: "https://github.com/home-assistant-snap/home-assistant-snap/issues"
+# source-code: "https://github.com/parvez/home-assistant-snap"
+# website: "https://github.com/parvez/home-assistant-snap"
+# issues: "https://github.com/parvez/home-assistant-snap/issues"
 license: Apache-2.0
 
 base: core26
@@ -274,14 +274,6 @@ parts:
   #   plugin: nil
   #   override-prime: |
   #     exit 0
-
-  # updater:
-  #   after: [homeassistant]
-  #   plugin: dump
-  #   source: ./src/components
-  #   source-type: local
-  #   organize:
-  #     '*': lib/python3.12/site-packages/homeassistant/components/
 
   bins:
     plugin: dump
