@@ -78,6 +78,8 @@ apps:
       - bin/snapcraft-preload
       - bin/plug-bin
     daemon: simple
+    # Give Home Assistant time to save state and close its database on stop.
+    stop-timeout: 60s
     environment: &python-runtime-env
       PATH: $SNAP/bin:$PATH
       PYTHONUSERBASE: $SNAP_DATA/deps
