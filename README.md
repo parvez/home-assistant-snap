@@ -88,6 +88,10 @@ sudo snap install --dangerous ./home-assistant-snap_*.snap
 Building takes a while and needs several GB of disk space; building on a
 Raspberry Pi works but is slow.
 
+## Security
+
+To report a security problem, please don't open an issue; see [SECURITY.md](SECURITY.md).
+
 ## Credits and license
 
 Forked from
