@@ -13,7 +13,7 @@ name: 🔧 Self-build snap (rolling)
 
 on:
   schedule:
-    - cron: '23 5,17 * * *'
+    - cron: '7 5,9,17 * * *'
   workflow_dispatch:
     inputs:
       version:
