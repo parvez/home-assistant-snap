@@ -65,7 +65,7 @@ Check what's connected with `snap connections home-assistant-core-snap`.
 ## How releases are built
 
 [`.github/workflows/self-build.yml`](.github/workflows/self-build.yml) checks
-twice a day for a new stable Home Assistant release. For each one it builds the
+every three hours for a new stable Home Assistant release. For each one it builds the
 snap for arm64 and amd64 from the official Home Assistant source, installs it
 and runs checks inside it, then publishes it as a GitHub release and to the
 Snap Store (`latest/stable`). A build that fails its checks is not published.
