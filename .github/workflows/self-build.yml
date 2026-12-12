@@ -1,7 +1,7 @@
 name: 🔧 Self-build snap (rolling)
 
-# One stream, no monthly channels. Twice a day this checks for a new stable
-# Home Assistant release; if there is one, it builds the snap for arm64 and
+# One stream, no monthly channels. Every three hours this checks for a new
+# stable Home Assistant release; if there is one, it builds the snap for arm64 and
 # amd64, checks that `import orjson` inside the snap loads the patched
 # meteorjson fork, and publishes the files as this repo's "latest" release.
 # The Pi's updater (selfbuild/ha-snap-update) installs whatever is latest.
@@ -48,6 +48,10 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Read this workflow's earlier runs, for the missed-schedule check.
+      actions: read
     outputs:
       version: ${{ steps.v.outputs.version }}
       build: ${{ steps.v.outputs.build }}
@@ -58,6 +62,37 @@ jobs:
         with:
           ref: ${{ inputs.recipe_ref || github.sha }}
           persist-credentials: false
+
+      # GitHub keeps no record of scheduled runs it skips or drops, so each
+      # scheduled run checks when the previous one started. Slots are 3 hours
+      # apart; a gap of about 4½ hours or more means at least one was missed,
+      # and the run gets a warning at the top of its page. A run that starts
+      # up to about an hour late doesn't count. This never stops the build.
+      - name: Check for missed scheduled runs
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          SLOT_MINUTES: "180"
+        run: |
+          prev=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/self-build.yml/runs?event=schedule&per_page=10" \
+            --jq "[.workflow_runs[] | select(.id != ${RUN_ID})] | first | .created_at // empty")
+          if [ -z "$prev" ]; then
+            echo "No earlier scheduled run to compare with." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gap=$(( ( $(date -u +%s) - $(date -u -d "$prev" +%s) ) / 60 ))
+          # Slots that should have started since the previous run, rounded
+          # to the nearest whole slot, minus this run's own slot.
+          missed=$(( (gap + SLOT_MINUTES / 2) / SLOT_MINUTES - 1 ))
+          ago="$((gap / 60)) h $((gap % 60)) min"
+          echo "Previous scheduled run started at ${prev} (${ago} ago)." | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$missed" -ge 1 ]; then
+            msg="About ${missed} scheduled run(s) missed: the previous one started ${ago} ago, at ${prev}, and slots are 3 hours apart."
+            echo "::warning title=Missed scheduled run::${msg}"
+            echo "**Warning:** ${msg}" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Find the version to build
         id: v
