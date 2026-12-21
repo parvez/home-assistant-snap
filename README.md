@@ -12,6 +12,7 @@ Assistant. For Home Assistant itself, see its
 [community forum](https://community.home-assistant.io/).
 
 [![Get it from the Snap Store](https://snapcraft.io/static/images/badges/en/snap-store-black.svg)](https://snapcraft.io/home-assistant-core-snap)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
 
 ## Install
 
@@ -94,6 +95,37 @@ To report a security problem, please don't open an issue; see [SECURITY.md](SECU
 
 ## Credits and license
 
-Forked from
-[giaever-online-iot/home-assistant-snap](https://github.com/giaever-online-iot/home-assistant-snap).
-Licensed under the Apache License 2.0; see [LICENSE.md](LICENSE.md).
+This started as a fork of
+[giaever-online-iot/home-assistant-snap](https://github.com/giaever-online-iot/home-assistant-snap)
+by Joachim M. Giæver. It has two licenses:
+
+- **Apache License 2.0** ([LICENSE.md](LICENSE.md)) covers everything from the
+  original project, including the original parts of the files changed here.
+- **MITNC-1.0** ([LICENSE-MITNC](LICENSE-MITNC)) covers Parvez's own work: the
+  new files and the changes listed below. Section 4 of the Apache License
+  allows this.
+
+New files (MITNC-1.0):
+
+- `.github/workflows/self-build.yml` and `.github/workflows/zizmor.yml`
+- `SECURITY.md`
+- everything in `selfbuild/`
+- `src/python/_snap_find_library.py`
+- `snap/gui/home-assistant-snap.svg` and `.png` (a new icon that replaces the
+  original)
+
+Files changed from the original project (the changes are MITNC-1.0; the
+original parts stay Apache 2.0):
+
+- `.github/dependabot.yml`
+- `.github/scripts/integration_fixture.py`
+- `.github/workflows/test-snap-can-build.yml`
+- `README.md`
+- `docs/CORE26_UPGRADE.md`
+- `snap/hooks/unprepare-slot-components`
+- `snap/snapcraft.yaml`
+- `src/config/plug-bin`
+
+All other files are unchanged from the original project and stay Apache 2.0.
+Home Assistant itself, which this snap builds and ships, keeps its own Apache
+2.0 license.
