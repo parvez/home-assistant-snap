@@ -31,6 +31,9 @@ is published to `latest/stable`, and snapd installs it automatically. Monthly
 releases can contain breaking changes, so skim the
 [release notes](https://www.home-assistant.io/blog/).
 
+[Home Assistant releases and their snaps](docs/HA_RELEASES.md) lists which snap
+carries which release.
+
 ```bash
 sudo snap refresh --hold=7d home-assistant-core-snap   # pause updates
 sudo snap revert home-assistant-core-snap               # back to the previous version and its data
@@ -109,6 +112,7 @@ New files (MITNC-1.0):
 
 - `.github/workflows/self-build.yml` and `.github/workflows/zizmor.yml`
 - `SECURITY.md`
+- `docs/HA_RELEASES.md`
 - everything in `selfbuild/`
 - `src/python/_snap_find_library.py`
 - `snap/gui/home-assistant-snap.svg` and `.png` (a new icon that replaces the
