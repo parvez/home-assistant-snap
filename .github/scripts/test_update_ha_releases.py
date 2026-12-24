@@ -21,7 +21,8 @@ def release(version, *arches, draft=False):
 
 
 ORIGINAL = store(("latest", "stable", "2025.10.4"), ("2025.10", "stable", "2025.10.4"),
-                 ("2025.9", "stable", "2025.9.4"))
+                 ("2025.12", "stable", "2025.12.5"),
+                 ("latest", "edge", "2025.12.5"))
 THIS = store(("latest", "stable", "2026.12.3"))
 RELEASES = [release("2026.12.3", "amd64", "arm64"), release("2026.9.4", "arm64"),
             release("2027.1.0", "amd64", "arm64", draft=True)]
@@ -30,13 +31,13 @@ TEXT = "# T\n\nLast checked: 1 May 2020.\n\n" + u.HEADER
 
 class UpdateTest(unittest.TestCase):
     def test_rows(self):
+        # 2025.10.4 is older than FIRST_VERSION, so it is left out.
         self.assertEqual(u.build_rows(RELEASES, ORIGINAL, THIS).splitlines(), [
             f"| [2026.12.3]({u.CORE_URL}2026.12.3) | — | [2026.12.3-selfbuild]"
             "(https://x/2026.12.3-selfbuild), Snap Store `latest/stable` |",
             f"| [2026.9.4]({u.CORE_URL}2026.9.4) | — | [2026.9.4-selfbuild]"
             "(https://x/2026.9.4-selfbuild) (arm64 only) |",
-            f"| [2025.10.4]({u.CORE_URL}2025.10.4) | `2025.10/stable`, `latest/stable` | — |",
-            f"| [2025.9.4]({u.CORE_URL}2025.9.4) | `2025.9/stable` | — |",
+            f"| [2025.12.5]({u.CORE_URL}2025.12.5) | `2025.12/stable`, `latest/edge` | — |",
         ])
 
     def test_empty_source_is_refused(self):

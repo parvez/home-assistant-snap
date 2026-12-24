@@ -15,6 +15,8 @@ import urllib.request
 
 ORIGINAL_SNAP = "home-assistant-snap"
 THIS_SNAP = "home-assistant-core-snap"
+# The first release this repo built; older ones are left out of the table.
+FIRST_VERSION = "2025.12.5"
 HEADER = "| HA release | HA Snap release | This snap release |\n|---|---|---|\n"
 VERSION = re.compile(r"\d{4}\.\d{1,2}\.\d+")
 CORE_URL = "https://github.com/home-assistant/core/releases/tag/"
@@ -71,6 +73,8 @@ def build_rows(releases, original_info, this_info):
         raise ValueError("A source returned no releases; leaving the table alone.")
     rows = []
     for version in sorted({*original, *this_store, *this}, key=version_key, reverse=True):
+        if version_key(version) < version_key(FIRST_VERSION):
+            break
         mine = [this[version]] if version in this else []
         if version in this_store:
             mine.append("Snap Store " + ", ".join(this_store[version]))
