@@ -26,23 +26,34 @@ ORIGINAL = store(("latest", "stable", "2025.10.4"), ("2025.10", "stable", "2025.
 THIS = store(("latest", "stable", "2026.12.3"))
 RELEASES = [release("2026.12.3", "amd64", "arm64"), release("2026.9.4", "arm64"),
             release("2027.1.0", "amd64", "arm64", draft=True)]
+TAGS = {"2026.11.1", "2026.9.4", "2026.9.2", "2025.4.4"}
 TEXT = "# T\n\nLast checked: 1 May 2020.\n\n" + u.HEADER
 
 
 class UpdateTest(unittest.TestCase):
     def test_rows(self):
-        # 2025.10.4 is older than FIRST_VERSION, so it is left out.
-        self.assertEqual(u.build_rows(RELEASES, ORIGINAL, THIS).splitlines(), [
+        # 2025.10.4 is older than FIRST_VERSION. 2026.9.2 is not its month's
+        # last tag, so it gets no row; 2026.11.1 is, so it does.
+        self.assertEqual(u.build_rows(RELEASES, TAGS, ORIGINAL, THIS).splitlines(), [
             f"| [2026.12.3]({u.CORE_URL}2026.12.3) | — | [2026.12.3-selfbuild]"
             "(https://x/2026.12.3-selfbuild), Snap Store `latest/stable` |",
-            f"| [2026.9.4]({u.CORE_URL}2026.9.4) | — | [2026.9.4-selfbuild]"
+            f"| [2026.11.1]({u.CORE_URL}2026.11.1) "
+            f"| [2026.11.1]({u.ORIGINAL_REPO}/tree/2026.11.1) | — |",
+            f"| [2026.9.4]({u.CORE_URL}2026.9.4) "
+            f"| [2026.9.4]({u.ORIGINAL_REPO}/tree/2026.9.4) | [2026.9.4-selfbuild]"
             "(https://x/2026.9.4-selfbuild) (arm64 only) |",
-            f"| [2025.12.5]({u.CORE_URL}2025.12.5) | `2025.12/stable`, `latest/edge` | — |",
+            f"| [2025.12.5]({u.CORE_URL}2025.12.5) "
+            "| Snap Store `2025.12/stable`, `latest/edge` | — |",
         ])
 
+    def test_parse_tags(self):
+        self.assertEqual(
+            u.parse_tags("a\trefs/tags/2026.9.4\nb\trefs/tags/2025.1\nc\trefs/tags/0.90.1.b\n"),
+            {"2026.9.4"})
+
     def test_empty_source_is_refused(self):
-        for args in (([], ORIGINAL, THIS), (RELEASES, store(), THIS),
-                     (RELEASES, ORIGINAL, store())):
+        for args in (([], TAGS, ORIGINAL, THIS), (RELEASES, set(), ORIGINAL, THIS),
+                     (RELEASES, TAGS, store(), THIS), (RELEASES, TAGS, ORIGINAL, store())):
             with self.assertRaises(ValueError):
                 u.build_rows(*args)
 

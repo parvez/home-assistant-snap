@@ -1,7 +1,8 @@
 """Rebuild the table in docs/HA_RELEASES.md.
 
-Reads this repo's GitHub releases (through `gh`) and the Snap Store's public
-channel data. Stops without touching the file if either looks incomplete.
+Reads this repo's GitHub releases (through `gh`), the original repo's version
+tags and the Snap Store's public channel data. Stops without touching the file
+if any of them looks incomplete.
 """
 
 from datetime import datetime, timezone
@@ -14,6 +15,7 @@ import sys
 import urllib.request
 
 ORIGINAL_SNAP = "home-assistant-snap"
+ORIGINAL_REPO = "https://github.com/giaever-online-iot/home-assistant-snap"
 THIS_SNAP = "home-assistant-core-snap"
 # The first release this repo built; older ones are left out of the table.
 FIRST_VERSION = "2025.12.5"
@@ -65,22 +67,36 @@ def release_cells(releases):
     return cells
 
 
-def build_rows(releases, original_info, this_info):
+def newest_per_month(versions):
+    """Keep only the highest patch version of each month."""
+    newest = {}
+    for version in sorted(versions, key=version_key):
+        newest[version_key(version)[:2]] = version
+    return set(newest.values())
+
+
+def build_rows(releases, tags, original_info, this_info):
     original = store_channels(original_info)
     this_store = store_channels(this_info)
     this = release_cells(releases)
-    if not (original and this_store and this):
+    if not (tags and original and this_store and this):
         raise ValueError("A source returned no releases; leaving the table alone.")
+    # Every tag that matches a row is shown, but only the last tag of a month
+    # adds a row of its own.
+    versions = {*original, *this_store, *this, *newest_per_month(tags)}
     rows = []
-    for version in sorted({*original, *this_store, *this}, key=version_key, reverse=True):
+    for version in sorted(versions, key=version_key, reverse=True):
         if version_key(version) < version_key(FIRST_VERSION):
             break
+        theirs = [f"[{version}]({ORIGINAL_REPO}/tree/{version})"] if version in tags else []
+        if version in original:
+            theirs.append("Snap Store " + ", ".join(original[version]))
         mine = [this[version]] if version in this else []
         if version in this_store:
             mine.append("Snap Store " + ", ".join(this_store[version]))
         rows.append(
             f"| [{version}]({CORE_URL}{version}) "
-            f"| {', '.join(original.get(version, [])) or '—'} "
+            f"| {', '.join(theirs) or '—'} "
             f"| {', '.join(mine) or '—'} |\n"
         )
     return "".join(rows)
@@ -109,6 +125,18 @@ def fetch_store(name):
         return json.load(response)
 
 
+def parse_tags(output):
+    """Return the version tags in `git ls-remote --tags --refs` output."""
+    names = (line.rpartition("refs/tags/")[2] for line in output.splitlines())
+    return {name for name in names if VERSION.fullmatch(name)}
+
+
+def fetch_tags(url):
+    return parse_tags(
+        subprocess.check_output(["git", "ls-remote", "--tags", "--refs", url], text=True)
+    )
+
+
 def fetch_releases(repo):
     output = subprocess.check_output(
         ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"]
@@ -120,6 +148,7 @@ def main():
     path = Path(sys.argv[1])
     rows = build_rows(
         fetch_releases(os.environ["GITHUB_REPOSITORY"]),
+        fetch_tags(ORIGINAL_REPO),
         fetch_store(ORIGINAL_SNAP),
         fetch_store(THIS_SNAP),
     )
