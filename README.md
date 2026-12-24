@@ -73,6 +73,8 @@ every three hours for a new stable Home Assistant release. For each one it build
 snap for arm64 and amd64 from the official Home Assistant source, installs it
 and runs checks inside it, then publishes it as a GitHub release and to the
 Snap Store (`latest/stable`). A build that fails its checks is not published.
+Afterwards it opens a pull request that updates the
+[release table](docs/HA_RELEASES.md).
 
 The GitHub releases carry the snap under its original package name,
 `home-assistant-snap`, for machines that install from GitHub with
@@ -112,7 +114,8 @@ New files (MITNC-1.0):
 
 - `.github/workflows/self-build.yml` and `.github/workflows/zizmor.yml`
 - `SECURITY.md`
-- `docs/HA_RELEASES.md`
+- `docs/HA_RELEASES.md`, `.github/scripts/update_ha_releases.py` and
+  `.github/scripts/test_update_ha_releases.py`
 - everything in `selfbuild/`
 - `src/python/_snap_find_library.py`
 - `snap/gui/home-assistant-snap.svg` and `.png` (a new icon that replaces the
