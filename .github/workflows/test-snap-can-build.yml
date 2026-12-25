@@ -96,6 +96,14 @@ jobs:
           HA_MAIN_PATH: /snap/home-assistant-snap/current/lib/python3.14/site-packages/homeassistant/__main__.py
         run: python3 .github/scripts/test_snap_runtime.py -v
 
+      # Under the snap's own confinement, as Network Scanner would run it.
+      - name: Test macwho inside the snap
+        run: |
+          out=$(sudo snap run --shell home-assistant-snap.home-assistant-snap \
+            -c 'macwho --quiet 08:EA:40:12:34:56')
+          echo "$out"
+          grep -q "SHENZHEN BILIAN" <<<"$out"
+
       - name: Onboard Home Assistant and test integration dependencies
         run: python3 .github/scripts/test-integration.py
 

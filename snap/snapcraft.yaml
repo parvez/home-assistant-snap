@@ -110,10 +110,18 @@ apps:
 
 # core26 builds on Ubuntu 26.04, which ships python3.14 in the archive, so the
 # deadsnakes PPA (needed on the core24/22.04 build base) is no longer required.
-# If a build fails to find python3.14{,-dev,-venv}, restore by uncommenting:
-# package-repositories:
+# If a build fails to find python3.14{,-dev,-venv}, restore it by uncommenting
+# this entry and moving it into the list below:
 #  - type: apt
 #    ppa: deadsnakes/ppa
+package-repositories:
+  # macwho, which the Network Scanner integration uses for up-to-date vendor
+  # names. Its public key is in snap/keys/.
+  - type: apt
+    url: https://parvez.github.io/macwho/apt
+    suites: [stable]
+    components: [main]
+    key-id: B70A57F5D3FB71201C59D3C782C5359E6E69876E
 
 parts:
   snapcraft-preload:
@@ -268,6 +276,7 @@ parts:
       - tcpdump
       - zlib1g
       - nmap
+      - macwho
 
   # debug-killer:
   #   after: [homeassistant]
