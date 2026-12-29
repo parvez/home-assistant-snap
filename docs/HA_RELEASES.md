@@ -2,7 +2,7 @@
 
 Which snap carries which official Home Assistant release, newest first.
 Starts at 2025.12.5, the first release built in this repo.
-Last checked: 27 December 2026.
+Last checked: 28 December 2026.
 
 - **HA Snap release**: the original
   [`home-assistant-snap`](https://github.com/giaever-online-iot/home-assistant-snap)
@@ -20,7 +20,8 @@ for amd64 and arm64 unless noted.
 
 | HA release | HA Snap release | This snap release |
 |---|---|---|
-| [2026.12.3](https://github.com/home-assistant/core/releases/tag/2026.12.3) | Snap Store `latest/edge` | [2026.12.3-selfbuild](https://github.com/parvez/home-assistant-snap/releases/tag/2026.12.3-selfbuild), Snap Store `latest/stable` |
+| [2026.12.4](https://github.com/home-assistant/core/releases/tag/2026.12.4) | — | [2026.12.4-selfbuild](https://github.com/parvez/home-assistant-snap/releases/tag/2026.12.4-selfbuild), Snap Store `latest/stable` |
+| [2026.12.3](https://github.com/home-assistant/core/releases/tag/2026.12.3) | Snap Store `latest/edge` | [2026.12.3-selfbuild](https://github.com/parvez/home-assistant-snap/releases/tag/2026.12.3-selfbuild) |
 | [2026.12.2](https://github.com/home-assistant/core/releases/tag/2026.12.2) | — | [2026.12.2-selfbuild](https://github.com/parvez/home-assistant-snap/releases/tag/2026.12.2-selfbuild) |
 | [2026.11.3](https://github.com/home-assistant/core/releases/tag/2026.11.3) | — | [2026.11.3-selfbuild](https://github.com/parvez/home-assistant-snap/releases/tag/2026.11.3-selfbuild) (arm64 only) |
 | [2026.11.1](https://github.com/home-assistant/core/releases/tag/2026.11.1) | [2026.11.1](https://github.com/giaever-online-iot/home-assistant-snap/tree/2026.11.1) | — |
